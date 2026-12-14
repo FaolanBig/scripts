@@ -1,39 +1,67 @@
 # OpenVAS / Greenbone Vulnerability Management
 
-Docker Compose configuration for the Greenbone Community Edition vulnerability management suite.
+These Docker Compose configurations run the Greenbone Community Edition
+vulnerability management suite. `compose.yaml` uses Docker-managed volumes;
+`docker-compose.yml` uses host-mounted storage for LXC.
 
 ## Requirements
 
-- Docker Engine
-- Docker Compose v2
-- At least 8 GB of free RAM
+- Docker Engine and Docker Compose v2
+- At least 8 GB RAM; 16 GB or more is recommended
 - 20 GB or more of free disk space
-- Linux host recommended for full network-scanning capabilities
+- Linux host or LXC container with the required scanning capabilities
 
-Scanning, feed initialization, database services, and concurrent scans require more resources. 16 GB RAM is recommended for comfortable use.
+## Storage and startup
 
-## Start
+For Docker-managed volumes, from the repository directory:
 
 ```bash
 cd docker/OpenVAS.Greenbone.GVM
+export COMPOSE_FILE=compose.yaml
 docker compose up -d
 ```
 
-Initial feed data may take some time to download and process. View startup progress with:
+### LXC storage layout
+
+The LXC Compose file uses these host paths:
+
+- `/srv/compose` - stores `docker-compose.yml` and an optional `.env` file
+- `/srv/config` - read-only configuration data
+- `/srv/data/gvm` - scanner data and Unix socket directories
+- `/srv/db/pg-gvm` - PostgreSQL data
+- `/srv/db/pg-gvm-postgresql-socket` - PostgreSQL Unix socket
+
+Create the directories and ensure Docker can read or write them:
+
+```bash
+sudo mkdir -p /srv/{compose,config,data/gvm,db}
+sudo mkdir -p /srv/data/gvm/{vulnerability-tests,notus,scap,cert,data-objects,gpg,redis,gvmd,gvmd-socket,ospd-openvas-socket}
+sudo mkdir -p /srv/db/pg-gvm /srv/db/pg-gvm-postgresql-socket
+```
+
+Place `docker-compose.yml` in `/srv/compose/docker-compose.yml`, then start it:
+
+```bash
+cd /srv/compose
+export COMPOSE_FILE=docker-compose.yml
+docker compose up -d
+```
+
+Keep `COMPOSE_FILE` set to the selected configuration for the commands below,
+including in new shell sessions. This also avoids selecting `compose.yaml`
+instead of the LXC configuration when both files are in the same directory.
+
+Initial feed downloads and database setup can take some time:
 
 ```bash
 docker compose logs -f
 ```
 
-## Open the web interface
+## Web interface
 
-Open:
+Open <http://127.0.0.1:9392>. The service is bound to loopback only.
 
-<http://127.0.0.1:9392>
-
-The interface is bound to localhost only.
-
-Set or change the administrator password after startup:
+Set or change the administrator password:
 
 ```bash
 docker compose exec -u gvmd gvmd gvmd --user=admin --new-password='CHANGE_ME'
@@ -47,15 +75,19 @@ Replace `CHANGE_ME` before running the command.
 docker compose down
 ```
 
-To also delete the downloaded feeds, database, and persistent data:
+For the Docker-managed volume configuration, delete the downloaded feeds,
+database, and persistent data with `docker compose down -v`.
+
+For the LXC configuration, data under `/srv/data` and `/srv/db` remains after
+shutdown. To delete all persisted scanner and database data:
 
 ```bash
-docker compose down -v
+sudo rm -rf /srv/data/gvm /srv/db/pg-gvm /srv/db/pg-gvm-postgresql-socket
 ```
 
 ## Notes
 
-- The suite requires outbound internet access to download vulnerability feeds.
-- Raw network and packet-capture privileges are enabled for the scanner.
-- Use only against systems that you own or are authorized to scan.
+- Docker requires outbound internet access for feed and image downloads.
+- The scanner has `NET_ADMIN` and `NET_RAW` capabilities.
 - Container images and feed data are large and may consume significant disk space.
+- Scan only systems you own or are authorized to assess.
