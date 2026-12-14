@@ -1,11 +1,29 @@
 # OpenVAS / Greenbone Vulnerability Management
 
-This Docker Compose stack runs the Greenbone Community Edition vulnerability
-management suite.
+These Docker Compose configurations run the Greenbone Community Edition
+vulnerability management suite. `compose.yaml` uses Docker-managed volumes;
+`docker-compose.yml` uses host-mounted storage for LXC.
 
-## LXC storage layout
+## Requirements
 
-The Compose file uses these host paths:
+- Docker Engine and Docker Compose v2
+- At least 8 GB RAM; 16 GB or more is recommended
+- 20 GB or more of free disk space
+- Linux host or LXC container with the required scanning capabilities
+
+## Storage and startup
+
+For Docker-managed volumes, from the repository directory:
+
+```bash
+cd docker/OpenVAS.Greenbone.GVM
+export COMPOSE_FILE=compose.yaml
+docker compose up -d
+```
+
+### LXC storage layout
+
+The LXC Compose file uses these host paths:
 
 - `/srv/compose` - stores `docker-compose.yml` and an optional `.env` file
 - `/srv/config` - read-only configuration data
@@ -21,21 +39,17 @@ sudo mkdir -p /srv/data/gvm/{vulnerability-tests,notus,scap,cert,data-objects,gp
 sudo mkdir -p /srv/db/pg-gvm /srv/db/pg-gvm-postgresql-socket
 ```
 
-Place this Compose file in `/srv/compose/docker-compose.yml`.
-
-## Requirements
-
-- Docker Engine and Docker Compose v2
-- At least 8 GB RAM; 16 GB or more is recommended
-- 20 GB or more of free disk space
-- Linux host or LXC container with the required capabilities
-
-## Start
+Place `docker-compose.yml` in `/srv/compose/docker-compose.yml`, then start it:
 
 ```bash
 cd /srv/compose
+export COMPOSE_FILE=docker-compose.yml
 docker compose up -d
 ```
+
+Keep `COMPOSE_FILE` set to the selected configuration for the commands below,
+including in new shell sessions. This also avoids selecting `compose.yaml`
+instead of the LXC configuration when both files are in the same directory.
 
 Initial feed downloads and database setup can take some time:
 
@@ -61,8 +75,11 @@ Replace `CHANGE_ME` before running the command.
 docker compose down
 ```
 
-The data under `/srv/data` and `/srv/db` remains after shutdown. To delete all
-persisted scanner and database data:
+For the Docker-managed volume configuration, delete the downloaded feeds,
+database, and persistent data with `docker compose down -v`.
+
+For the LXC configuration, data under `/srv/data` and `/srv/db` remains after
+shutdown. To delete all persisted scanner and database data:
 
 ```bash
 sudo rm -rf /srv/data/gvm /srv/db/pg-gvm /srv/db/pg-gvm-postgresql-socket
@@ -72,4 +89,5 @@ sudo rm -rf /srv/data/gvm /srv/db/pg-gvm /srv/db/pg-gvm-postgresql-socket
 
 - Docker requires outbound internet access for feed and image downloads.
 - The scanner has `NET_ADMIN` and `NET_RAW` capabilities.
+- Container images and feed data are large and may consume significant disk space.
 - Scan only systems you own or are authorized to assess.
