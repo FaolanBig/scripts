@@ -2,7 +2,8 @@
 
 These Docker Compose configurations run the Greenbone Community Edition
 vulnerability management suite. `compose.yaml` uses Docker-managed volumes;
-`docker-compose.yml` uses host-mounted storage for LXC.
+`docker-compose.yml` uses host-mounted `/srv` storage for LXC and matches the
+current Greenbone Community Edition 24.10 service layout.
 
 ## Requirements
 
@@ -26,8 +27,10 @@ docker compose up -d
 The LXC Compose file uses these host paths:
 
 - `/srv/compose` - stores `docker-compose.yml` and an optional `.env` file
-- `/srv/config` - read-only configuration data
-- `/srv/data/gvm` - scanner data and Unix socket directories
+- `/srv/config/openvas` - OpenVAS scanner configuration
+- `/srv/config/nginx/configs` - generated nginx configuration
+- `/srv/config/nginx/certs` - generated nginx certificates
+- `/srv/data/gvm` - feeds, GSA data, scanner logs, and Unix socket directories
 - `/srv/db/pg-gvm` - PostgreSQL data
 - `/srv/db/pg-gvm-postgresql-socket` - PostgreSQL Unix socket
 
@@ -35,7 +38,8 @@ Create the directories and ensure Docker can read or write them:
 
 ```bash
 sudo mkdir -p /srv/{compose,config,data/gvm,db}
-sudo mkdir -p /srv/data/gvm/{vulnerability-tests,notus,scap,cert,data-objects,gpg,redis,gvmd,gvmd-socket,ospd-openvas-socket}
+sudo mkdir -p /srv/config/{openvas,nginx/configs,nginx/certs}
+sudo mkdir -p /srv/data/gvm/{vulnerability-tests,notus,scap,cert,data-objects/gvmd,gpg,redis,gvmd,gsa,openvas-log,gvmd-socket,ospd-openvas-socket}
 sudo mkdir -p /srv/db/pg-gvm /srv/db/pg-gvm-postgresql-socket
 ```
 
@@ -43,15 +47,12 @@ Place `docker-compose.yml` in `/srv/compose/docker-compose.yml`, then start it:
 
 ```bash
 cd /srv/compose
-export COMPOSE_FILE=docker-compose.yml
+docker compose pull
 docker compose up -d
 ```
 
-Keep `COMPOSE_FILE` set to the selected configuration for the commands below,
-including in new shell sessions. This also avoids selecting `compose.yaml`
-instead of the LXC configuration when both files are in the same directory.
-
-Initial feed downloads and database setup can take some time:
+Initial feed downloads, certificate generation, migrator database setup, and
+GSA setup can take some time:
 
 ```bash
 docker compose logs -f
@@ -59,7 +60,10 @@ docker compose logs -f
 
 ## Web interface
 
-Open <http://127.0.0.1:9392>. The service is bound to loopback only.
+The web interface is bound to loopback only:
+
+- HTTP: <http://127.0.0.1:9392>
+- HTTPS: <https://127.0.0.1:443>
 
 Set or change the administrator password:
 
@@ -78,11 +82,12 @@ docker compose down
 For the Docker-managed volume configuration, delete the downloaded feeds,
 database, and persistent data with `docker compose down -v`.
 
-For the LXC configuration, data under `/srv/data` and `/srv/db` remains after
-shutdown. To delete all persisted scanner and database data:
+For the LXC configuration, data under `/srv/data`, `/srv/config`, and
+`/srv/db` remains after shutdown. To delete all persisted scanner and database
+data:
 
 ```bash
-sudo rm -rf /srv/data/gvm /srv/db/pg-gvm /srv/db/pg-gvm-postgresql-socket
+sudo rm -rf /srv/data/gvm /srv/config/openvas /srv/config/nginx /srv/db/pg-gvm /srv/db/pg-gvm-postgresql-socket
 ```
 
 ## Notes
