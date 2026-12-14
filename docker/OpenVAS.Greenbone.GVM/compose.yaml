@@ -7,35 +7,35 @@ services:
       FEED_RELEASE: "24.10"
       KEEP_ALIVE: 1
     volumes:
-      - vt_data_vol:/mnt
+      - /srv/data/vulnerability-tests:/mnt
 
   notus-data:
     image: registry.community.greenbone.net/community/notus-data
     environment:
       KEEP_ALIVE: 1
     volumes:
-      - notus_data_vol:/mnt
+      - /srv/data/notus:/mnt
 
   scap-data:
     image: registry.community.greenbone.net/community/scap-data
     environment:
       KEEP_ALIVE: 1
     volumes:
-      - scap_data_vol:/mnt
+      - /srv/data/scap:/mnt
 
   cert-bund-data:
     image: registry.community.greenbone.net/community/cert-bund-data
     environment:
       KEEP_ALIVE: 1
     volumes:
-      - cert_data_vol:/mnt
+      - /srv/data/cert:/mnt
 
   dfn-cert-data:
     image: registry.community.greenbone.net/community/dfn-cert-data
     environment:
       KEEP_ALIVE: 1
     volumes:
-      - cert_data_vol:/mnt
+      - /srv/data/cert:/mnt
     depends_on:
       cert-bund-data:
         condition: service_healthy
@@ -46,7 +46,7 @@ services:
       FEED_RELEASE: "24.10"
       KEEP_ALIVE: 1
     volumes:
-      - data_objects_vol:/mnt
+      - /srv/data/data-objects:/mnt
 
   report-formats:
     image: registry.community.greenbone.net/community/report-formats
@@ -54,7 +54,7 @@ services:
       FEED_RELEASE: "24.10"
       KEEP_ALIVE: 1
     volumes:
-      - data_objects_vol:/mnt
+      - /srv/data/data-objects:/mnt
     depends_on:
       data-objects:
         condition: service_healthy
@@ -62,7 +62,7 @@ services:
   gpg-data:
     image: registry.community.greenbone.net/community/gpg-data
     volumes:
-      - gpg_data_vol:/mnt
+      - /srv/config/gpg:/mnt
 
   redis-server:
     image: registry.community.greenbone.net/community/redis-server
@@ -70,7 +70,7 @@ services:
       restart_policy:
         condition: any
     volumes:
-      - redis_socket_vol:/run/redis/
+      - /srv/data/redis/socket:/run/redis/
 
   pg-gvm:
     image: registry.community.greenbone.net/community/pg-gvm:stable
@@ -78,8 +78,8 @@ services:
       restart_policy:
         condition: any
     volumes:
-      - psql_data_vol:/var/lib/postgresql
-      - psql_socket_vol:/var/run/postgresql
+      - /srv/db/postgresql:/var/lib/postgresql
+      - /srv/db/postgresql/socket:/var/run/postgresql
     depends_on:
       pg-gvm-migrator:
         condition: service_completed_successfully
@@ -90,8 +90,8 @@ services:
       restart_policy:
         condition: none
     volumes:
-      - psql_data_vol:/var/lib/postgresql
-      - psql_socket_vol:/var/run/postgresql
+      - /srv/db/postgresql:/var/lib/postgresql
+      - /srv/db/postgresql/socket:/var/run/postgresql
 
   gvmd:
     image: registry.community.greenbone.net/community/gvmd:stable
@@ -99,15 +99,15 @@ services:
       restart_policy:
         condition: any
     volumes:
-      - gvmd_data_vol:/var/lib/gvm
-      - scap_data_vol:/var/lib/gvm/scap-data/
-      - cert_data_vol:/var/lib/gvm/cert-data
-      - data_objects_vol:/var/lib/gvm/data-objects/gvmd
-      - vt_data_vol:/var/lib/openvas/plugins
-      - psql_data_vol:/var/lib/postgresql
-      - gvmd_socket_vol:/run/gvmd
-      - ospd_openvas_socket_vol:/run/ospd
-      - psql_socket_vol:/var/run/postgresql
+      - /srv/data/gvmd:/var/lib/gvm
+      - /srv/data/scap:/var/lib/gvm/scap-data/
+      - /srv/data/cert:/var/lib/gvm/cert-data
+      - /srv/data/data-objects:/var/lib/gvm/data-objects/gvmd
+      - /srv/data/vulnerability-tests:/var/lib/openvas/plugins
+      - /srv/db/postgresql:/var/lib/postgresql
+      - /srv/data/gvmd/socket:/run/gvmd
+      - /srv/data/ospd/socket:/run/ospd
+      - /srv/db/postgresql/socket:/var/run/postgresql
     depends_on:
       pg-gvm:
         condition: service_started
@@ -131,7 +131,7 @@ services:
       test: [ "CMD-SHELL", "test -e /run/gsa/copying.done" ]
       start_period: 5s
     volumes:
-      - gsa_data_vol:/mnt/web
+      - /srv/data/gsa:/mnt/web
 
   gsad:
     image: registry.community.greenbone.net/community/gsad:stable
@@ -143,7 +143,7 @@ services:
       GSAD_API_ONLY: "true"
       GSAD_FOREGROUND: "true"
     volumes:
-      - gvmd_socket_vol:/run/gvmd
+      - /srv/data/gvmd/socket:/run/gvmd
     depends_on:
       gvmd:
         condition: service_started
@@ -154,8 +154,8 @@ services:
       ENABLE_NGINX_CONFIG: true
       ENABLE_TLS_GENERATION: true
     volumes:
-      - nginx_config_vol:/mnt/nginx/configs
-      - nginx_certificates_vol:/mnt/nginx/certs
+      - /srv/config/nginx:/mnt/nginx/configs
+      - /srv/config/nginx/certs:/mnt/nginx/certs
 
   nginx:
     image: registry.community.greenbone.net/community/nginx:latest
@@ -163,9 +163,9 @@ services:
       - 127.0.0.1:443:443
       - 127.0.0.1:9392:9392
     volumes:
-      - nginx_config_vol:/etc/nginx/conf.d:ro
-      - nginx_certificates_vol:/etc/nginx/certs:ro
-      - gsa_data_vol:/usr/share/nginx/html:ro
+      - /srv/config/nginx:/etc/nginx/conf.d:ro
+      - /srv/config/nginx/certs:/etc/nginx/certs:ro
+      - /srv/data/gsa:/usr/share/nginx/html:ro
     deploy:
       restart_policy:
         condition: any
@@ -183,8 +183,8 @@ services:
   configure-openvas:
     image: registry.community.greenbone.net/community/openvas-scanner:stable
     volumes:
-      - openvas_data_vol:/mnt
-      - openvas_log_data_vol:/var/log/openvas
+      - /srv/config/openvas:/mnt
+      - /srv/data/openvas/log:/var/log/openvas
     command:
       - /bin/sh
       - -c
@@ -200,8 +200,8 @@ services:
   openvas:
     image: registry.community.greenbone.net/community/openvas-scanner:stable
     volumes:
-      - openvas_data_vol:/etc/openvas
-      - openvas_log_data_vol:/var/log/openvas
+      - /srv/config/openvas:/etc/openvas
+      - /srv/data/openvas/log:/var/log/openvas
     command:
       - /bin/sh
       - -c
@@ -224,10 +224,10 @@ services:
       GNUPGHOME: /etc/openvas/gnupg
       LISTENING: 0.0.0.0:80
     volumes:
-      - openvas_data_vol:/etc/openvas
-      - openvas_log_data_vol:/var/log/openvas
-      - gpg_data_vol:/etc/openvas/gnupg
-      - notus_data_vol:/var/lib/notus
+      - /srv/config/openvas:/etc/openvas
+      - /srv/data/openvas/log:/var/log/openvas
+      - /srv/config/gpg:/etc/openvas/gnupg
+      - /srv/data/notus:/var/lib/notus
     # enable port forwarding when you want to use the http api from your host machine
     # ports:
     #   - 127.0.0.1:3000:80
@@ -269,13 +269,13 @@ services:
         "666",
       ]
     volumes:
-      - gpg_data_vol:/etc/openvas/gnupg
-      - vt_data_vol:/var/lib/openvas/plugins
-      - notus_data_vol:/var/lib/notus
-      - ospd_openvas_socket_vol:/run/ospd
-      - redis_socket_vol:/run/redis/
-      - openvas_data_vol:/etc/openvas/
-      - openvas_log_data_vol:/var/log/openvas
+      - /srv/config/gpg:/etc/openvas/gnupg
+      - /srv/data/vulnerability-tests:/var/lib/openvas/plugins
+      - /srv/data/notus:/var/lib/notus
+      - /srv/data/ospd/socket:/run/ospd
+      - /srv/data/redis/socket:/run/redis/
+      - /srv/config/openvas:/etc/openvas/
+      - /srv/data/openvas/log:/var/log/openvas
     depends_on:
       redis-server:
         condition: service_started
@@ -291,27 +291,8 @@ services:
   gvm-tools:
     image: registry.community.greenbone.net/community/gvm-tools
     volumes:
-      - gvmd_socket_vol:/run/gvmd
-      - ospd_openvas_socket_vol:/run/ospd
+      - /srv/data/gvmd/socket:/run/gvmd
+      - /srv/data/ospd/socket:/run/ospd
     depends_on:
       - gvmd
       - ospd-openvas
-
-volumes:
-  gpg_data_vol:
-  scap_data_vol:
-  cert_data_vol:
-  data_objects_vol:
-  gvmd_data_vol:
-  psql_data_vol:
-  vt_data_vol:
-  notus_data_vol:
-  psql_socket_vol:
-  gvmd_socket_vol:
-  ospd_openvas_socket_vol:
-  redis_socket_vol:
-  openvas_data_vol:
-  openvas_log_data_vol:
-  gsa_data_vol:
-  nginx_config_vol:
-  nginx_certificates_vol:
