@@ -145,7 +145,7 @@ services:
           - broker
 
   notus-scanner:
-    image: registry.community.greenbone.net/community/notus-scanner:stable
+    image: greenbone/notus-scanner:stable
     restart: on-failure
     volumes:
       - /srv/data/gvm/notus:/var/lib/notus
